@@ -12,7 +12,7 @@ public class ElectronicsProduct extends Product implements Shippable{
     public ElectronicsProduct(UUID id, String name, Category category,
                               BigDecimal price, int warrantyMonths, BigDecimal weightKg){
         if (warrantyMonths<0) {
-            throw new IllegalArgumentException("Warranty months cannot be negative. ");
+            throw new IllegalArgumentException("Warranty months cannot be negative.");
         }
 
         //vi vill också validera vikten
@@ -31,20 +31,36 @@ public class ElectronicsProduct extends Product implements Shippable{
 
     public String productDetails(){
         //productDetails() should look like: "Electronics: Laptop, Warranty: 24 months".
-        return String.format("Electronics: %s, Warranty %d months",
+        return String.format("Electronics: %s, Warranty: %d months",
                 this.name(),
                 this.warrantyMonths);
     }
 
     @Override
     public BigDecimal calculateShippingCost() {
-        return null;
+        //implementering av shippable
+        //Shipping rule: base 79, add 49 if weight > 5.0 kg.
+        //ny instans av bigdecimal:
+
+        final BigDecimal baseCost= new BigDecimal("79.00");
+        final BigDecimal addedCost= new BigDecimal("49.00");
+        final BigDecimal thresholdCost= new BigDecimal("5.0");
+
+        BigDecimal totalCost=baseCost;
+        //validera
+
+        if(weightKg.compareTo(thresholdCost) > 0){
+            System.out.println("Threshold reached, adding extra charge to base cost. ");
+            totalCost=totalCost.add(addedCost);
+        }
+
+        return totalCost;
     }
 
     @Override
     public double weight() {
-        return 0;
+        return this.weightKg.doubleValue();
     }
 
-    //implementering av shippable
+
 }
