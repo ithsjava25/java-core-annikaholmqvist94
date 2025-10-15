@@ -4,12 +4,13 @@ import java.time.LocalDate;
 
 public interface Perishable {
 
-     void expirationDate();
+     LocalDate expirationDate();
 
-     default void isExpired(){
+     default boolean isExpired(){
         //Perishable: expose expirationDate() and a default isExpired() based on LocalDate.now().
-        if (LocalDate.now()<expirationDate()){
-            System.out.println("Your product has expired! ");
-        }
+
+         //produkten utgången om utgångsdatum expitationDate är före eller samma dag som dagens datum:
+         return !expirationDate().isAfter(LocalDate.now());
+         //return expirationDate().isBefore(LocalDate.now()) || expirationDate().isEqual(LocalDate.now());
     }
 }
