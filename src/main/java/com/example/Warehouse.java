@@ -1,29 +1,46 @@
 package com.example;
 
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.UUID;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 public class Warehouse {
+    //lagra produkterna
+    private final Map<UUID,Product> products;
+    //spåra ändrade produkter
+    private final Set<Product>changedProducts;
+    //lagra singletoninstanser per namn:
+    private static final Map<String, Warehouse> instances =new ConcurrentHashMap<>();
 
-    public void getInstance(String name){
+    //privat konstruktor för att hindra direkt instansiering
+    private Warehouse(){ // endast getInstance kan skapa instanser
+        this.products=new HashMap<>();
+        this.changedProducts=new HashSet<>();
+
+    }
+    public static Warehouse getInstance(String name){
         //getInstance(String name) returns the same instance per unique name.
+        // Singleton-säkerställer att en klass endast har en enda instans som ger en åtkomstpunkt för den åt alla
+        //Hämta en befintlig eller skapa en ny om den inte finns
+        return instances.computeIfAbsent(name, k->new Warehouse());
     }
 
-    public void addProduct(Product){
-        if (product==null)
-            throw IllegalArgumentException("Product cannot be null");
+    public void addProduct(Product product){
+        if (product==null) { //förhindrar NullPOinterException
+            throw new IllegalArgumentException("Product cannot be null.");
+        }
+        this.products.put(product.uuid(), product);
 
     }
 
-    public void getProducts(){
-        return;
-        //getProducts(): return an unmodifiable copy.
+    public List<Product> getProducts(){
+        return Collections.unmodifiableList((new ArrayList<>(this.products.values())));
+        //getProducts(): return an unmodifiable copy. //vi exponerar inte det interna innehållet
     }
 
-    public int getProductById(UUID id){
-        return Optional;
+    public Optional<Product> getProductById(UUID id){
+        return Optional.ofNullable(this.products.get(id));
 
         //getProductById(UUID): return Optional.
     }
@@ -32,34 +49,70 @@ public class Warehouse {
 //updateProductPrice(UUID, BigDecimal): when not found, throw
 // NoSuchElementException("Product not found with id: ").
 // Also track changed products in getChangedProducts().
-        if(id==null)
-            throw new NoSuchElementException(" Product not found with id: ");
-        Product product=getProductById(id).get();
-        product.setPrice(price);
+        Product product=this.getProductById((id))
+                .orElseThrow(()->new NoSuchElementException("Product not found with id: " + id));
 
+        product.price(price); // Använder getter-namn som setter, som kravspecen antyder: price(BigDecimal)
 
-    }
-
-    public void getChangedProducts(){
-
-
+        //changedProduct:
+        this.changedProducts.add(product);
 
     }
 
-    public List<Product> expiredProducts(){
+    public List<Product>getChangedProducts(){
+        return Collections.unmodifiableList(new ArrayList<>(this.changedProducts));
+    }
+
+
+
+    public List<Perishable> expiredProducts(){
         //expiredProducts(): return List that are expired.
-        return warehouseProduct.stream()
-                .filter(product->product instanceof Perishable)
-                .filter(product->((Perishable)product).isExpired())
+        return this.products.values().stream()
+                //ta bort allt som inte är perishable
+                .filter(product -> product instanceof Perishable)
+                //typecast till perishables
+                .map(product -> (Perishable)product)
+                //vi vill bara se de utgångna (isExpired)
+                .filter(Perishable::isExpired)
+                //kvar:
+                .collect(Collectors.toList());
+
+
     }
 
-    public List<Product> shippableProducts(){
+    public List<Shippable> shippableProducts(){
         //shippableProducts(): return List from stored products.
-        return warehouseProduct.stream()
+        return this.products.values().stream()
                 .filter(product->product instanceof Shippable)
+                .map(product->(Shippable)product)
+                .collect(Collectors.toList());
     }
 
-    public void remove(UUID){
+    public void remove(UUID id){
+
         //remove(UUID): remove the matching product if present.
+
+        Product removedProduct=this.products.remove(id);
+        // Om produkten fanns och var en ändrad produkt, ta bort den från spårnings-setet också.
+        if(removedProduct!=null){
+            this.changedProducts.remove(removedProduct);
+        }
+
+
+    }
+
+    public static void clearProducts(){ //så att testerna går igenom med rensning-vi har en statisk map
+        instances.clear();
+    }
+
+    public Map<Category, List<Product>> getProductsGroupedByCategories() {
+        return this.products.values().stream()
+                .collect(Collectors.groupingBy(Product::category));
+    }
+
+    public boolean isEmpty() {
+        //vi behöver kolla om lagret är tomt(true) annars false
+        //är produktmappen tom:
+        return this.products.isEmpty();
     }
 }
