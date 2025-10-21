@@ -164,6 +164,42 @@ class WarehouseAnalyzer {
         }
         return outliers;
     }
+    //using IQR-method:
+    //finding the median by sorting the numbers in a List
+    //find the first quartile  25% and the third quartile 75%
+    //IQR=thrid-first
+
+    public BigDecimal calculateInterquartileRange(){
+        List<BigDecimal> prices=warehouse.getProducts().stream()
+                .map(Product::price)
+                //sortera numreriskt
+                .sorted(Comparator.naturalOrder())
+                .toList();
+
+
+        int numberOfPricePoints=prices.size();//antalet priser vi har att jobba med
+        int firstQuartileIndex= (int) (numberOfPricePoints *0.25);
+        int thirdQuartileIndex= (int) (numberOfPricePoints *0.75);
+
+        //beräkna pris vid index:
+        BigDecimal Q1=prices.get(firstQuartileIndex-1);
+        BigDecimal Q3=prices.get(thirdQuartileIndex-1);
+
+        //beräkna IQR och avrunda:
+
+        return Q3.subtract(Q1)
+                .setScale(2,RoundingMode.HALF_UP);
+
+
+    }
+//Enligt standardmetoden för statistik beräknas gränserna för outliers baserat på IQR×1.5
+    public BigDecimal findPriceOutliersByIQR(){
+
+
+
+
+    }
+
     
     /**
      * Groups all shippable products into ShippingGroup buckets such that each group's total weight
