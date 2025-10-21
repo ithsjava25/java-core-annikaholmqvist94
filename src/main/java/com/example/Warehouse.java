@@ -30,6 +30,9 @@ public class Warehouse {
         if (product==null) { //förhindrar NullPOinterException
             throw new IllegalArgumentException("Product cannot be null.");
         }
+        if(this.products.containsKey(product.uuid())){
+            throw new IllegalArgumentException("Product with that id already exists, use updateProduct for updates.");
+        }
         this.products.put(product.uuid(), product);
 
     }

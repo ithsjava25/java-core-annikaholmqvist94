@@ -149,20 +149,37 @@ class WarehouseAnalyzer {
         List<Product> products = warehouse.getProducts();
         int n = products.size();
         if (n == 0) return List.of();
-        double sum = products.stream().map(Product::price).mapToDouble(bd -> bd.doubleValue()).sum();
-        double mean = sum / n;
+
+        List<BigDecimal> prices=products.stream()
+                .map(Product::price)
+                .toList();
+
+        //beräknar exakta summan:
+        BigDecimal sumBd=prices.stream()
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        //beräkna exakt medelvärde (bigdecimal):
+        //delar med antalet N
+        BigDecimal nBd=BigDecimal.valueOf(n);
+        BigDecimal meanBd=sumBd.divide(nBd, 10,RoundingMode.HALF_UP);
+
+        //gör om till ett double värde för att kunna använda i standardavvikelsen:
+        double mean=meanBd.doubleValue();
+
         double variance = products.stream()
                 .map(Product::price)
                 .mapToDouble(bd -> Math.pow(bd.doubleValue() - mean, 2))
                 .sum() / n;
+
         double std = Math.sqrt(variance);
         double threshold = standardDeviations * std;
+
         List<Product> outliers = new ArrayList<>();
         for (Product p : products) {
             double diff = Math.abs(p.price().doubleValue() - mean);
             if (diff > threshold) outliers.add(p);
         }
-        return outliers;
+        return findPriceOutliersByIQR();
     }
     //using IQR-method:
     //finding the median by sorting the numbers in a List
@@ -170,34 +187,82 @@ class WarehouseAnalyzer {
     //IQR=thrid-first
 
     public BigDecimal calculateInterquartileRange(){
-        List<BigDecimal> prices=warehouse.getProducts().stream()
+
+        Quartiles q=calculateQ1AndQ3();
+
+        //berökna IQR och avrunda:
+        return q.q3()
+                .subtract(q.q1())
+                .setScale(2,RoundingMode.HALF_UP);}
+
+
+//Enligt standardmetoden för statistik beräknas gränserna för outliers baserat på IQR×1.5
+    public List<Product> findPriceOutliersByIQR() {
+        Quartiles q = calculateQ1AndQ3();
+
+        //beräkna pris vid index:
+        BigDecimal Q1 = q.q1();
+        BigDecimal Q3 = q.q3();
+
+        //beräknad IQR:
+        BigDecimal IQR = calculateInterquartileRange();
+
+        //multiplikatorn:
+        BigDecimal onePointFiveIQR = IQR.multiply(BigDecimal.valueOf(1.5));
+
+        //Gränserna:
+        BigDecimal upperFence = Q3.add(onePointFiveIQR);
+        BigDecimal lowerFence = Q1.subtract(onePointFiveIQR);
+
+        //hämta listan av osorterade priser:
+        List<Product> allProducts = warehouse.getProducts();
+
+        //filtrera och returnera outliers:
+        return allProducts.stream()
+                .filter(product -> {
+                    BigDecimal price = product.price();
+                    return price.compareTo(lowerFence) < 0 ||
+                            price.compareTo(upperFence) > 0;
+                })
+                .toList();
+    }
+
+
+
+
+
+
+
+    private record Quartiles(BigDecimal q1, BigDecimal q3) {} //hjälpmetod
+    private Quartiles calculateQ1AndQ3() {
+
+
+
+        List<BigDecimal> prices = warehouse.getProducts().stream()
                 .map(Product::price)
-                //sortera numreriskt
                 .sorted(Comparator.naturalOrder())
                 .toList();
 
 
-        int numberOfPricePoints=prices.size();//antalet priser vi har att jobba med
-        int firstQuartileIndex= (int) (numberOfPricePoints *0.25);
-        int thirdQuartileIndex= (int) (numberOfPricePoints *0.75);
+        int numberOfPricePoints = prices.size();
+        // Lägg till en säkerhetskontroll om listan är tom
+        if (numberOfPricePoints == 0) {
+            return new Quartiles(BigDecimal.ZERO, BigDecimal.ZERO);
+        }
 
-        //beräkna pris vid index:
-        BigDecimal Q1=prices.get(firstQuartileIndex-1);
-        BigDecimal Q3=prices.get(thirdQuartileIndex-1);
-
-        //beräkna IQR och avrunda:
-
-        return Q3.subtract(Q1)
-                .setScale(2,RoundingMode.HALF_UP);
-
-
-    }
-//Enligt standardmetoden för statistik beräknas gränserna för outliers baserat på IQR×1.5
-    public BigDecimal findPriceOutliersByIQR(){
+        //ingen risk för indexout ofbounds e:
+        if (numberOfPricePoints<4){
+            return new Quartiles(BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+        //Försök att hitta närmaste heltal-Math.round
+        int firstQuartileIndex = (int) Math.round(numberOfPricePoints * 0.25);
+        int thirdQuartileIndex = (int) Math.round(numberOfPricePoints * 0.75);
 
 
+        BigDecimal Q1 = prices.get(firstQuartileIndex-1);
+        BigDecimal Q3 = prices.get(thirdQuartileIndex-1);
 
-
+        return new Quartiles(Q1, Q3);
     }
 
     
@@ -326,7 +391,7 @@ class WarehouseAnalyzer {
         Product cheapest = items.stream().min(Comparator.comparing(Product::price)).orElse(null);
         return new InventoryStatistics(totalProducts, totalValue, averagePrice, expiredCount, categoryCount, mostExpensive, cheapest);
     }
-}
+
 
 /**
  * Represents a group of products for shipping
@@ -404,4 +469,4 @@ class InventoryStatistics {
     public int getCategoryCount() { return categoryCount; }
     public Product getMostExpensiveProduct() { return mostExpensiveProduct; }
     public Product getCheapestProduct() { return cheapestProduct; }
-}
+}}

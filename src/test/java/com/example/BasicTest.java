@@ -137,7 +137,7 @@ class BasicTest {
             @Test
             @DisplayName("✅ should be created by calling the 'getInstance' factory method")
             void should_beCreated_when_usingFactoryMethod() {
-                Warehouse defaultWarehouse = Warehouse.getInstance();
+                Warehouse defaultWarehouse = Warehouse.getInstance("Default");
                 assertThat(defaultWarehouse).isNotNull();
             }
 
